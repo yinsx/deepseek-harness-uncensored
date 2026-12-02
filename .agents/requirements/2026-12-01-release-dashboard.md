@@ -103,11 +103,11 @@ Host 阅读记录服务已接入 Web 网关。已读与未读标记在 Host 运�
 
 插件设置、插件清单、实验性 macOS CUA 和 Python PTC 运行时这四个既有包已按清单名称映射到各自的源码入口。重新生成配置会保留这些映射，可用 `pnpm run verify-tsconfig-paths` 复验。[别名配置](../../tsconfig.base.json) · [别名检查](../../scripts/gen-tsconfig-paths.ts)
 
-以下对照使用上游 `dsh-v0.2.3-alpha.3`（`841f76d3c5`）和本地候选。压缩标记、插件设置登记和定时任务页保留原开发分支末端 `038cee8767` 的实现。草稿历史召回已单独合入 `main@a113838b0c`。
+以下对照使用上游 `dsh-v0.2.3-alpha.3`（`841f76d3c5`）和本地候选。插件设置登记和定时任务页保留原开发分支末端 `038cee8767` 的实现。草稿历史召回已单独合入 `main@a113838b0c`。
 
 | 项目 | 当前用户能做什么，还缺什么 | 代码或复验入口 |
 |---|---|---|
-| 压缩摘要 | 事件自带摘要时可以展开；只有摘要序号时按钮禁用。上游可以根据序号按需读取正文 | `packages/client/ui-chat/src/client/chat/CompactionItem.tsx` |
+| 压缩摘要 | 点击时可读取当前历史页之外、由检查点引用的摘要，并在原位置展开。浏览器验收确认请求到达 Host，较早消息保持在当前窗口之外。缺少摘要正文和序号的旧记录仍无法展开 | [浏览器回归](../../apps/web/tests/seeded-history.e2e.ts) |
 | 草稿及引用 | 空输入框支持用上下方向键浏览当前会话已加载的用户提示词，逐步撤销；已输入文本和待发送附件会保留。引用文本会检查会话状态与输入框阻止条件。会话卸载时会释放草稿附件；上游独立的 `draft` 保留机制仍待接入 | `packages/client/ui-conversation/src/client/input/facade.ts`、`packages/client/ui-conversation/tests/composer-history.client.spec.ts`、`apps/web/tests/composer-history.e2e.ts` |
 | 输入栏扩展类型 | 本地 `ComposerBarProps` 固定列举子槽位。上游允许扩展组件用泛型缩小可访问的子槽位集合 | `packages/client/ui-conversation/src/client/contract/slots.ts` |
 | 重试行与额度提示 | 重试行可展开查看延迟和错误信息，对应用例通过。额度提示的实时发布、保持、关闭和卸载等 7 项测试全部通过。与上游各状态的视觉一致性仍待核对 | `packages/client/ui-chat/tests/chat-branch-tails.client.spec.tsx`、`tests/quota-notice.client.spec.tsx` |
