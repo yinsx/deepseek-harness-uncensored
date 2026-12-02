@@ -38,6 +38,9 @@
       "path": "./packages/interaction/action-cards"
     },
     {
+      "path": "./packages/client/ui-session-status/tsconfig.host.json"
+    },
+    {
       "path": "./packages/extensions/creation-recommendations"
     },
     {
