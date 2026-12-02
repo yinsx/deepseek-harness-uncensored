@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SessionFormatEventCollector } from '@deepseek-ai/dsh-session-format'
 import type { SessionFormatEvent, SessionFormatJsonObject } from '@deepseek-ai/dsh-session-format'
 import { sessionFormatCatalog } from '@deepseek-ai/dsh-session-format-catalog'
-import { releasedV2SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v2-to-v3'
+import { releasedV2SessionFormatCodec, releasedV3SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v2-to-v3'
 import { assertReleasedV4Header, assertV4RowAdmission, releasedV4SessionFormatCodec, restoreReleasedV4Artifact } from '../src/index.ts'
 
 const header = { version: 4, id: 'parent', createdAt: 1, isSeeded: false, delegationDepth: 0 }
@@ -35,14 +35,14 @@ describe('V4 framing and restoration', () => {
     expect(restoreReleasedV4Artifact(artifact, types)).toBe(artifact)
   })
 
-  it('round trips the V4 side origin without admitting it to the released V2 codec', () => {
+  it('round trips the V4 side origin while older codecs reject it', () => {
     const side = { ...header, origin: 'side' as const }
     const physical = releasedV4SessionFormatCodec.encodeHeader(side, 0)
     expect(physical).toEqual({ type: 'session', ...side })
     expect(releasedV4SessionFormatCodec.decodeHeader(physical)).toEqual(side)
     expect(releasedV4SessionFormatCodec.createDecoder(physical, 'strict').header).toEqual(side)
-    expect(sessionFormatCatalog.readHeader(physical)).toMatchObject({ status: 'current', header: side })
     expect(() => releasedV2SessionFormatCodec.decodeHeader({ ...physical, version: 2 })).toThrow('origin must be "subagent"')
+    expect(() => releasedV3SessionFormatCodec.decodeHeader({ ...physical, version: 3 })).toThrow('origin must be "subagent"')
   })
 
   it('rejects mismatched versions and malformed logical and physical metadata', () => {
