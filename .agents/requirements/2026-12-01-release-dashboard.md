@@ -92,6 +92,8 @@ DSHU 的 PowerShell 命令现在默认遇错即停。验收用自定义只读变
 
 ### 客户端差异
 
+会话面板已接入聊天视图和标题栏。宽屏时它在正文旁显示当前会话的工作目录，窄屏时可手动打开浮层。文件侧栏保留独立入口。面板分栏由各插件注册，目录核对中缺少的其他插件仍需分别验收。[会话面板](../../packages/client/ui-session-panel/README.zh.md) · [浏览器验收](../../apps/web/tests/session-panel-layout.e2e.ts)
+
 响应式服务提供实时的媒体查询结果和页面生命周期内固定的移动设备判断。右侧栏通过服务区分手机和桌面，桌面引导跟随系统的减少动态效果偏好。引导完成后切换偏好不会再遮住工作区。旧内核使用原有的 UI 包入口加载这项服务。[响应式服务](../../packages/client/ui-responsive/README.zh.md) · [桌面引导回归](../../packages/client/ui-settings-account/tests/desktop-onboarding-entry.client.spec.tsx)
 
 在基线 `c1dfab8e0b` 和响应式改动上，桌面、390 px 和 767 px 的右侧栏交互都走到了控制台检查。三个用例在两版都因动作卡片和推荐插件缺少服务而失败。[右侧栏浏览器用例](../../apps/web/tests/sidebar-right.e2e.ts)

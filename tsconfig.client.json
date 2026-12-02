@@ -516,6 +516,9 @@
       "path": "./packages/client/ui-session"
     },
     {
+      "path": "./packages/client/ui-session-panel"
+    },
+    {
       "path": "./packages/client/resources"
     },
     {
