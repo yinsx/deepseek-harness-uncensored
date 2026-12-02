@@ -1,8 +1,7 @@
-/**
- * Check assignment targets and return the validated PowerShell source.
- * The check runs in a child scope and fits on one physical terminal input line.
- */
-export const PWSH_ASSIGNMENT_PREFLIGHT = `& {
+import { PWSH_RECURSIVE_REMOVE_CANDIDATE, PWSH_RECURSIVE_REMOVE_CHECK } from './recursive-remove-preflight.ts'
+
+function preflightScript(recursiveRemoveCheck: string): string {
+  return `& {
   param([string]$dshSource);
   if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { $dshSource; return };
   $dshErrors = $null;
@@ -30,5 +29,21 @@ export const PWSH_ASSIGNMENT_PREFLIGHT = `& {
       }
     }
   };
+  ${recursiveRemoveCheck}
   $dshSource
 }`.replace(/\s*\n\s*/gu, ' ')
+}
+
+const assignmentsOnly = preflightScript('')
+const withRecursiveRemove = preflightScript(PWSH_RECURSIVE_REMOVE_CHECK)
+
+/**
+ * Select the script checks needed for a command. PowerShell checks command
+ * names from its AST. Names containing PowerShell escapes also use the full check.
+ * @param command - source exactly as received from the caller.
+ * @returns One physical line that validates and returns that source.
+ */
+export function pwshCommandPreflight(command: string): string {
+  return PWSH_RECURSIVE_REMOVE_CANDIDATE.test(command)
+    ? withRecursiveRemove : assignmentsOnly
+}

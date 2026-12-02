@@ -11,7 +11,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { truncateWithoutSplittingSurrogatePair } from '@deepseek-ai/dsh-output-retention'
-import { PWSH_ASSIGNMENT_PREFLIGHT } from '@deepseek-ai/dsh-pwsh-local'
+import { pwshCommandPreflight } from '@deepseek-ai/dsh-pwsh-local'
 import type { TerminalReadResult, TerminalSessionId } from '@deepseek-ai/dsh-terminal'
 import { deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
@@ -100,7 +100,7 @@ function wrapCommand(command: string, marker: CommandMarkers): string {
   return [
     `Write-Output '${marker.start}'; $LASTEXITCODE = $null;`,
     "try { $ErrorActionPreference = 'Stop';",
-    `Microsoft.PowerShell.Utility\\Invoke-Expression (${PWSH_ASSIGNMENT_PREFLIGHT} "${body}"); $__ok = $?;`,
+    `Microsoft.PowerShell.Utility\\Invoke-Expression (${pwshCommandPreflight(command)} "${body}"); $__ok = $?;`,
     '$__s = if ($null -ne $LASTEXITCODE) { [int]$LASTEXITCODE } elseif ($__ok) { 0 } else { 1 }',
     '} catch { $__s = 1; Write-Output $_.Exception.Message };',
     `Write-Output ('${marker.end}' + $__s)`,

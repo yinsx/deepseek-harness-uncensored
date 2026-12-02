@@ -89,7 +89,9 @@ DSHU 的 PowerShell 命令现在默认遇错即停。验收用自定义只读变
 
 PowerShell 工具在 FullLanguage 模式下还会在执行前解析脚本并拒绝对 `$HOME` 等内置只读变量的显式赋值。用前置输出标记验证整段命令未执行，并检查持久终端拒绝后仍保留原有状态。ConstrainedLanguage 禁止调用 AST 接口，仍在运行时拦截只读变量赋值。[迁移说明](../../docs/upgrade-guide/v0.2.3-alpha.2/pwsh-stop-on-error/guide.zh.md)
 
-直接按目标审核递归删除、核对删除规模和保护用户数据目录仍需另行验收。事故会话日志已丢失，当时的审批决定和实际沙箱权限仍无法确认。[开发规则](../../AGENTS.md#destructive-operations)
+FullLanguage 模式下，递归 `Remove-Item` 的静态目标若是盘符根、用户目录、系统目录、DSH 数据目录或其上级，工具会在第一条语句前拒绝。合成回放验证了保护规则，显式 `-WhatIf` 预览仍可使用。
+
+运行时计算出的目标、通配符、重解析点、删除规模和其他删除入口仍需另行验收。事故会话日志已丢失，当时的审批决定和实际沙箱权限仍无法确认。[开发规则](../../AGENTS.md#destructive-operations)
 
 新用例 `pwsh-stop-on-error` 使用真实执行器和脚本化模型，可无密钥回放。旧用例 `pwsh-tool-turn` 的会话上下文与既有记录有差异，`persistent-pwsh-tool-turn` 在 30 秒内未退出，二者在改动前的 `f3c366906d` 上也复现。全仓快照检查还会在缺少清单的旧场景 `ptc-python-read-only` 处停止。[遇错停止回放](../../snapshots/session/pwsh-stop-on-error/snapshot.yml)
 

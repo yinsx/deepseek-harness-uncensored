@@ -497,6 +497,43 @@ describe.skipIf(!hasPwsh)('PwshLocalExecutor.run', () => {
     expect(lf(result.stdout.text)).toBe('literal $HOME = text\nindex\n')
   })
 
+  const removalTargets = [
+    'Remove-Item -LiteralPath $HOME -Recurse',
+    'Microsoft.PowerShell.Management\\Remove-Item -Lit $env:DSH_HOME -Rec',
+    'Remove-Item -LiteralPath $env:DSH_HOME,$HOME -Recurse',
+    "Remove-Item -Path 'FileSystem::" + (process.platform === 'win32' ? 'C:\\' : '/') + "' -Recurse",
+  ]
+  const protectedRemovalCases = [...assignmentEngines]
+    .flatMap(pwshPath => removalTargets.map(remove => [pwshPath, remove] as const))
+
+  it.each(protectedRemovalCases)('rejects recursive removal before other statements (%s, %s)', async (pwshPath, remove) => {
+    const { bash } = await setup({ pwshPath })
+    // Keep the fixture inert even when the guard is absent.
+    const command = `Write-Output 'first'; if ($false) { ${remove} }`
+    const result = await run(bash, bash.resolve({ command, env: { DSH_HOME: process.cwd() } }))
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout.text).toBe('')
+    expect(result.stderr.text).toMatch(/^Recursive removal targets a protected directory/)
+  }, 15_000)
+
+  it('allows explicit previews and narrower targets through the recursive removal check', async () => {
+    const { bash } = await setup()
+    const previewRoot = mkdtempSync(join(tmpdir(), 'dsh-pwsh-remove-preview-'))
+    tempDirs.push(previewRoot)
+    const command = [
+      'Remove-Item -LiteralPath $env:DSH_HOME -Recurse -WhatIf',
+      'if ($false) {',
+      '  Remove-Item -LiteralPath $HOME -Recurse:$false',
+      '  Remove-Item -LiteralPath "$HOME/dsh-cleanup-fixture" -Recurse',
+      '}',
+      "Write-Output 'marker'",
+    ].join('\n')
+    const result = await run(bash, bash.resolve({ command, env: { DSH_HOME: previewRoot } }))
+    expect(result.exitCode).toBe(0)
+    expect(lf(result.stdout.text)).toMatch(/marker\n$/)
+    expect(existsSync(previewRoot)).toBe(true)
+  })
+
   it('continues after a script handles an expected error', async () => {
     const { bash } = await setup()
     const command = "try { Write-Error 'expected fixture error' } catch { Write-Output 'handled' }; Write-Output 'done'"

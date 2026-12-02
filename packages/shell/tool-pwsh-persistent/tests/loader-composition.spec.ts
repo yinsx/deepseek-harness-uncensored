@@ -244,6 +244,14 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
     expect(refused).not.toContain('first statement ran')
     expect(text(await execute('after-preflight', 'Write-Output $env:KEEP'))).toBe('loader')
 
+    const protectedRoot = text(await execute(
+      'protected-root',
+      "$env:KEEP = 'changed'; if ($false) { Remove-Item -LiteralPath $HOME -Recurse }",
+    ))
+    expect(protectedRoot).toContain('Recursive removal targets a protected directory ($HOME)')
+    expect(protectedRoot).toContain('[exit code: 1]')
+    expect(text(await execute('after-protected-root', 'Write-Output $env:KEEP'))).toBe('loader')
+
     const node = `'${process.execPath.replaceAll("'", "''")}'`
     const stopped = text(await execute('failed-assignment', [
       `& ${node} -e 'process.exit(0)'`,
@@ -289,7 +297,8 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
     const expected: TerminalWaitReason[] = [
       'stdin_read', 'stdin_read', 'stdin_read', 'stdin_read',
       'stdin_read', 'stdin_read', 'stdin_read', 'stdin_read',
-      'stdin_read', 'stdin_read', 'session_exit', 'stdin_read',
+      'stdin_read', 'stdin_read', 'stdin_read', 'stdin_read',
+      'session_exit', 'stdin_read',
     ]
     const degraded = settleReasons.length !== expected.length
       || settleReasons.some((reason, index) => reason !== expected[index])

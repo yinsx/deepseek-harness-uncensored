@@ -23,10 +23,10 @@ import type { CollectedOutput, ShellExecRequest, ShellExecSpec, ShellExecution, 
 import type { SubprocessCollect, SubprocessHandle, SubprocessOutputReader, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
 import { clampTimeout, deadline, MAX_TIMER_DELAY_MS, timeoutOf } from '@deepseek-ai/dsh-timeout'
 /* jscpd:ignore-end */
-import { PWSH_ASSIGNMENT_PREFLIGHT } from './assignment-preflight.ts'
+import { pwshCommandPreflight } from './command-preflight.ts'
 import { resolvePwshPath } from './resolve.ts'
 
-export { PWSH_ASSIGNMENT_PREFLIGHT } from './assignment-preflight.ts'
+export { pwshCommandPreflight } from './command-preflight.ts'
 
 /* jscpd:ignore-start -- deliberate call-for-call mirror of dsh-bash-local (Agent Note: pwsh-tool-and-executor). */
 /**
@@ -198,7 +198,7 @@ export class PwshLocalExecutor extends ShellExecutor {
   protected argv(spec: ShellExecSpec): string[] {
     const command = `${ENCODING_PREAMBLE}$ErrorActionPreference = 'Stop'; `
       + "if ($ExecutionContext.SessionState.LanguageMode -eq 'FullLanguage') { "
-      + `try { $null = ${PWSH_ASSIGNMENT_PREFLIGHT} ([Environment]::GetCommandLineArgs()[-1]) }`
+      + `try { $null = ${pwshCommandPreflight(spec.command)} ([Environment]::GetCommandLineArgs()[-1]) }`
       + ` catch { [Console]::Error.Write($_.Exception.Message + [char]10); exit 1 } }; ${spec.command}`
     return [this.pwshPath, '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command]
   }
