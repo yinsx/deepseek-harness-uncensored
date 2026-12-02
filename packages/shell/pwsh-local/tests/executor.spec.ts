@@ -535,10 +535,45 @@ describe.skipIf(!hasPwsh)('PwshLocalExecutor.run', () => {
     expect(result.stderr.text).toMatch(/^Recursive removal pattern reaches a protected directory/)
   }, 15_000)
 
+  it.each([...assignmentEngines])('checks linked targets and wildcard prefixes in the file provider (%s)', async (pwshPath) => {
+    const { bash } = await setup({ pwshPath })
+    const fixture = mkdtempSync(join(tmpdir(), 'dsh-pwsh-link-guard-'))
+    tempDirs.push(fixture)
+    const parent = join(fixture, 'protected')
+    const data = join(parent, 'data')
+    const alias = join(fixture, 'alias')
+    const chain = join(fixture, 'chain')
+    const configuredHome = join(fixture, 'configured')
+    mkdirSync(data, { recursive: true })
+    const linkKind = process.platform === 'win32' ? 'junction' : 'dir'
+    symlinkSync(parent, alias, linkKind)
+    symlinkSync(alias, chain, linkKind)
+    symlinkSync(data, configuredHome, linkKind)
+    const cases = [
+      { target: alias, pathSwitch: 'LiteralPath', home: data },
+      { target: join(chain, 'data', '*'), pathSwitch: 'Path', home: data },
+      { target: data, pathSwitch: 'LiteralPath', home: configuredHome },
+    ]
+    for (const { target, pathSwitch, home } of cases) {
+      const quoted = target.replaceAll("'", "''")
+      // The removal stays inert even if preflight regresses.
+      const command = `Write-Output 'first'; if ($false) { Remove-Item -${pathSwitch} '${quoted}' -Recurse }`
+      const result = await run(bash, bash.resolve({ command, env: { DSH_HOME: home } }))
+      expect(result.exitCode).toBe(1)
+      expect(result.stdout.text).toBe('')
+      expect(result.stderr.text).toMatch(/Recursive removal (?:targets|pattern reaches) a protected directory/)
+      expect(existsSync(data)).toBe(true)
+    }
+  }, 20_000)
+
   it('allows explicit previews and narrower targets through the recursive removal check', async () => {
     const { bash } = await setup()
     const previewRoot = mkdtempSync(join(tmpdir(), 'dsh-pwsh-remove-preview-'))
     tempDirs.push(previewRoot)
+    const ordinaryDir = join(previewRoot, 'ordinary')
+    const ordinaryLink = join(previewRoot, 'ordinary-link')
+    mkdirSync(ordinaryDir)
+    symlinkSync(ordinaryDir, ordinaryLink, process.platform === 'win32' ? 'junction' : 'dir')
     const command = [
       'Remove-Item -LiteralPath $env:DSH_HOME -Recurse -WhatIf',
       'if ($false) {',
@@ -548,6 +583,7 @@ describe.skipIf(!hasPwsh)('PwshLocalExecutor.run', () => {
       '  Remove-Item -Path "$HOME/*" -Recurse -WhatIf',
       '  Remove-Item -Path "$HOME/dsh-cleanup-fixture/*" -Recurse',
       '  Remove-Item -Path "$HOME/*.tmp" -Recurse',
+      `  Remove-Item -LiteralPath '${ordinaryLink.replaceAll("'", "''")}' -Recurse`,
       '}',
       "Write-Output 'marker'",
     ].join('\n')

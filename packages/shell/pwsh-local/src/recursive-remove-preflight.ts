@@ -1,3 +1,5 @@
+import { PWSH_RECURSIVE_REMOVE_LINKS } from './recursive-remove-links.ts'
+
 const removeItemNames = ['Remove-Item', 'del', 'erase', 'rd', 'ri', 'rm', 'rmdir'] as const
 const commandNames = [...removeItemNames, 'Microsoft.PowerShell.Management\\Remove-Item']
   .map(name => `'${name}'`).join(',')
@@ -10,6 +12,7 @@ export const PWSH_RECURSIVE_REMOVE_CHECK = String.raw`
   $dshWindowsPaths = [Environment]::OSVersion.Platform -eq 'Win32NT';
   $dshSeparator = [IO.Path]::DirectorySeparatorChar;
   $dshPathComparison = if ($dshWindowsPaths) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal };
+  $dshPathComparer = if ($dshWindowsPaths) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal };
   function Get-DshPreflightPathText {
     param([string]$dshPath);
     $dshPath = $dshPath -replace '^(?:Microsoft\.PowerShell\.Core\\)?FileSystem::', '';
@@ -34,6 +37,7 @@ export const PWSH_RECURSIVE_REMOVE_CHECK = String.raw`
     catch [NotSupportedException] { return }
     catch [IO.PathTooLongException] { return }
   };
+  ${PWSH_RECURSIVE_REMOVE_LINKS}
   function Get-DshPreflightRootVariable {
     param([string]$dshPath);
     if ($dshPath -match '^(?:(?:global|script|local|private|variable):)*home$') { return $HOME };
@@ -69,8 +73,59 @@ export const PWSH_RECURSIVE_REMOVE_CHECK = String.raw`
   $dshRoots = @($HOME, $env:USERPROFILE, $env:APPDATA, $env:LOCALAPPDATA, $env:SystemRoot, $env:WINDIR, $env:ProgramData, $env:ProgramFiles, [Environment]::GetEnvironmentVariable('ProgramFiles(x86)'), [Environment]::SystemDirectory, $env:DSH_HOME, $env:DSH_UNCENSORED_HOME);
   if ($HOME) { $dshRoots += [IO.Path]::Combine($HOME, '.dsh-uncensored') };
   $dshRoots = @(foreach ($dshRoot in $dshRoots) { if ($dshRoot) { Get-DshPreflightAbsolutePath $dshRoot } });
+  $dshRootAliases = @{ Ready = $false; Paths = @() };
+  function Get-DshPreflightRootAliases {
+    if (-not $dshRootAliases.Ready) {
+      $dshRootAliases.Paths = @(foreach ($dshRoot in ($dshRoots | Microsoft.PowerShell.Utility\Select-Object -Unique)) {
+        $dshResolvedRoot = Resolve-DshPreflightLinkPath $dshRoot;
+        if ($dshResolvedRoot -and -not $dshResolvedRoot.Equals($dshRoot, $dshPathComparison)) { $dshResolvedRoot }
+      });
+      $dshRootAliases.Ready = $true
+    };
+    $dshRootAliases.Paths
+  };
+  function Test-DshPreflightProtectedPath {
+    param([string]$dshTarget, [string[]]$dshCandidates);
+    if (-not $dshTarget) { return $false };
+    $dshDrive = Get-DshPreflightAbsolutePath ([IO.Path]::GetPathRoot($dshTarget + $dshSeparator));
+    if ($dshTarget.Equals($dshDrive, $dshPathComparison)) { return $true };
+    foreach ($dshRoot in $dshCandidates) {
+      if ($dshRoot.Equals($dshTarget, $dshPathComparison) -or $dshRoot.StartsWith($dshTarget + $dshSeparator, $dshPathComparison)) { return $true }
+    };
+    $false
+  };
   $dshWildcardOptions = [System.Management.Automation.WildcardOptions]::CultureInvariant;
   if ($dshWindowsPaths) { $dshWildcardOptions = $dshWildcardOptions -bor [System.Management.Automation.WildcardOptions]::IgnoreCase };
+  function Test-DshPreflightWildcardPrefix {
+    param([string]$dshPrefix, [System.Management.Automation.WildcardPattern[]]$dshMatchers, [bool]$dshAllContents, [string[]]$dshCandidates);
+    if (-not $dshPrefix) { return $false };
+    $dshPrefixDir = $dshPrefix.TrimEnd($dshSeparator) + $dshSeparator;
+    $dshDrive = Get-DshPreflightAbsolutePath ([IO.Path]::GetPathRoot($dshPrefixDir));
+    if ($dshAllContents -and $dshMatchers.Length -eq 1 -and $dshPrefix.Equals($dshDrive, $dshPathComparison)) { return $true };
+    foreach ($dshRoot in $dshCandidates) {
+      $dshCandidate = $dshRoot;
+      while ($dshCandidate) {
+        $dshWholeDirectory = $dshCandidate.Equals($dshRoot, $dshPathComparison);
+        if ($dshCandidate.Equals($dshPrefix, $dshPathComparison)) {
+          if ($dshWholeDirectory -and $dshAllContents -and $dshMatchers.Length -eq 1) { return $true };
+          break
+        };
+        if (-not $dshCandidate.StartsWith($dshPrefixDir, $dshPathComparison)) { break };
+        $dshRelative = $dshCandidate.Substring($dshPrefixDir.Length).Split($dshSeparator);
+        $dshMatchesRoot = $dshRelative.Length -eq $dshMatchers.Length;
+        $dshMatchesContents = $dshWholeDirectory -and $dshAllContents -and $dshRelative.Length + 1 -eq $dshMatchers.Length;
+        if ($dshMatchesRoot -or $dshMatchesContents) {
+          $dshMatches = $true;
+          for ($dshPartIndex = 0; $dshPartIndex -lt $dshRelative.Length; $dshPartIndex++) {
+            if (-not $dshMatchers[$dshPartIndex].IsMatch($dshRelative[$dshPartIndex])) { $dshMatches = $false; break }
+          };
+          if ($dshMatches) { return $true }
+        };
+        $dshCandidate = Get-DshPreflightAbsolutePath ([IO.Path]::GetDirectoryName($dshCandidate))
+      }
+    }
+    $false
+  };
   function Test-DshPreflightWildcardRoot {
     param([string]$dshPattern);
     $dshParts = $dshPattern.TrimEnd($dshSeparator).Split($dshSeparator);
@@ -82,7 +137,6 @@ export const PWSH_RECURSIVE_REMOVE_CHECK = String.raw`
     $dshPrefixText = ($dshParts[0..($dshFirstPattern - 1)] -join $dshSeparator) + $dshSeparator;
     $dshPrefix = Get-DshPreflightAbsolutePath ([System.Management.Automation.WildcardPattern]::Unescape($dshPrefixText));
     if (-not $dshPrefix) { return $false };
-    $dshPrefixDir = $dshPrefix.TrimEnd($dshSeparator) + $dshSeparator;
     $dshPatterns = $dshParts[$dshFirstPattern..($dshParts.Length - 1)];
     if ($dshPatterns -contains '..' -or $dshPatterns -contains '.' -or $dshPatterns -contains '') { return $false };
     try {
@@ -90,30 +144,15 @@ export const PWSH_RECURSIVE_REMOVE_CHECK = String.raw`
         [System.Management.Automation.WildcardPattern]::new($dshPatternPart, $dshWildcardOptions)
       });
       $dshAllContents = $dshPatterns[-1] -eq '*';
-      $dshDrive = Get-DshPreflightAbsolutePath ([IO.Path]::GetPathRoot($dshPrefixDir));
-      if ($dshAllContents -and $dshPatterns.Length -eq 1 -and $dshPrefix.Equals($dshDrive, $dshPathComparison)) { return $true };
-      foreach ($dshRoot in $dshRoots) {
-        $dshCandidate = $dshRoot;
-        while ($dshCandidate) {
-          $dshWholeDirectory = $dshCandidate.Equals($dshRoot, $dshPathComparison);
-          if ($dshCandidate.Equals($dshPrefix, $dshPathComparison)) {
-            if ($dshWholeDirectory -and $dshAllContents -and $dshPatterns.Length -eq 1) { return $true };
-            break
-          };
-          if (-not $dshCandidate.StartsWith($dshPrefixDir, $dshPathComparison)) { break };
-          $dshRelative = $dshCandidate.Substring($dshPrefixDir.Length).Split($dshSeparator);
-          $dshMatchesRoot = $dshRelative.Length -eq $dshPatterns.Length;
-          $dshMatchesContents = $dshWholeDirectory -and $dshAllContents -and $dshRelative.Length + 1 -eq $dshPatterns.Length;
-          if ($dshMatchesRoot -or $dshMatchesContents) {
-            $dshMatches = $true;
-            for ($dshPartIndex = 0; $dshPartIndex -lt $dshRelative.Length; $dshPartIndex++) {
-              if (-not $dshMatchers[$dshPartIndex].IsMatch($dshRelative[$dshPartIndex])) { $dshMatches = $false; break }
-            };
-            if ($dshMatches) { return $true }
-          };
-          $dshCandidate = Get-DshPreflightAbsolutePath ([IO.Path]::GetDirectoryName($dshCandidate))
-        }
-      }
+      if (Test-DshPreflightWildcardPrefix $dshPrefix $dshMatchers $dshAllContents $dshRoots) { return $true };
+      $dshResolvedPrefix = Resolve-DshPreflightLinkPath $dshPrefix;
+      if ($dshResolvedPrefix -and $dshResolvedPrefix.Equals($dshPrefix, $dshPathComparison)) { $dshResolvedPrefix = $null };
+      if (Test-DshPreflightWildcardPrefix $dshResolvedPrefix $dshMatchers $dshAllContents $dshRoots) { return $true };
+      $dshAliases = @(Get-DshPreflightRootAliases);
+      return $dshAliases.Length -gt 0 -and (
+        (Test-DshPreflightWildcardPrefix $dshPrefix $dshMatchers $dshAllContents $dshAliases) -or
+        (Test-DshPreflightWildcardPrefix $dshResolvedPrefix $dshMatchers $dshAllContents $dshAliases)
+      );
     } catch [System.Management.Automation.WildcardPatternException] { return $false };
     $false
   };
@@ -170,12 +209,15 @@ export const PWSH_RECURSIVE_REMOVE_CHECK = String.raw`
         };
         $dshTarget = Get-DshPreflightAbsolutePath $dshTargetText;
         if (-not $dshTarget) { continue };
-        $dshDrive = Get-DshPreflightAbsolutePath ([IO.Path]::GetPathRoot($dshTarget + $dshSeparator));
-        $dshCoversRoot = $dshTarget.Equals($dshDrive, $dshPathComparison);
-        foreach ($dshRoot in $dshRoots) {
-          if ($dshRoot.Equals($dshTarget, $dshPathComparison) -or $dshRoot.StartsWith($dshTarget + $dshSeparator, $dshPathComparison)) { $dshCoversRoot = $true; break }
-        };
-        if ($dshCoversRoot) { throw ('Recursive removal targets a protected directory ({0}). Choose a narrower path.' -f $dshArgument.Extent.Text) }
+        $dshMessage = 'Recursive removal targets a protected directory ({0}). Choose a narrower path.' -f $dshArgument.Extent.Text;
+        if (Test-DshPreflightProtectedPath $dshTarget $dshRoots) { throw $dshMessage };
+        $dshResolvedTarget = Resolve-DshPreflightLinkPath $dshTarget;
+        if ($dshResolvedTarget -and $dshResolvedTarget.Equals($dshTarget, $dshPathComparison)) { $dshResolvedTarget = $null };
+        if (Test-DshPreflightProtectedPath $dshResolvedTarget $dshRoots) { throw $dshMessage };
+        $dshAliases = @(Get-DshPreflightRootAliases);
+        if ($dshAliases.Length -gt 0 -and (
+          (Test-DshPreflightProtectedPath $dshTarget $dshAliases) -or (Test-DshPreflightProtectedPath $dshResolvedTarget $dshAliases)
+        )) { throw $dshMessage }
       }
     }
   }

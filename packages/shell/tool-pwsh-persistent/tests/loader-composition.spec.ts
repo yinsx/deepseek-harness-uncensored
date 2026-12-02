@@ -2,7 +2,7 @@ import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import { spawnSync } from 'node:child_process'
 import { unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { release, tmpdir, version } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -230,7 +230,13 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
     }
 
     expect(context.tools.schemas().map(schema => schema.name)).toEqual(['pwsh'])
-    await execute('state', '$env:KEEP = "loader"; New-Item -ItemType Directory -Force -Path nested | Out-Null; Set-Location nested')
+    const protectedFixture = join(root, 'protected-fixture')
+    const protectedAlias = join(root, 'protected-alias')
+    await mkdir(protectedFixture)
+    await symlink(protectedFixture, protectedAlias, process.platform === 'win32' ? 'junction' : 'dir')
+    await execute('state',
+      `$env:KEEP = "loader"; $env:DSH_HOME = '${protectedFixture.replaceAll("'", "''")}'; New-Item -ItemType Directory -Force -Path nested | Out-Null; Set-Location nested`,
+    )
     const observed = text(await execute('observe', 'Write-Output "cwd=$PWD keep=$env:KEEP"'))
     expect(observed).toContain(`cwd=${join(root, 'nested')} keep=loader`)
     expect(observed).not.toContain('DSH_PERSISTENT_PWSH')
@@ -246,7 +252,7 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
 
     const protectedRoot = text(await execute(
       'protected-root',
-      "$env:KEEP = 'changed'; if ($false) { Remove-Item -Path \"$HOME/*\" -Recurse }",
+      `$env:KEEP = 'changed'; if ($false) { Remove-Item -Path '${protectedAlias.replaceAll("'", "''")}/*' -Recurse }`,
     ))
     expect(protectedRoot).toContain('Recursive removal pattern reaches a protected directory')
     expect(protectedRoot).toContain('[exit code: 1]')

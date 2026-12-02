@@ -510,6 +510,11 @@ const WORKTREE_CHECKOUT_FILTER = "printf 'FILTERED CHECKOUT CONTENT\\n'"
 const WORKTREE_CHECKOUT_ATTRIBUTES = 'tracked.txt filter=dsh-snapshot-checkout\n'
 
 const workspaceSetups: Record<string, (cwd: string) => Promise<void>> = {
+  async 'pwsh-protected-link'(cwd) {
+    const home = join(cwd, '.dsh')
+    await mkdir(home, { recursive: true })
+    await symlink(cwd, join(home, 'protected-link'), process.platform === 'win32' ? 'junction' : 'dir')
+  },
   async 'readonly-patch-directory'(cwd) {
     const directory = join(cwd, 'locked')
     await mkdir(directory)
