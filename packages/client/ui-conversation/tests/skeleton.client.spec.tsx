@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
+import { responsiveHooks, contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
 import type { GlobalStandardProps, PropsRuntime, RenderOpts } from '@deepseek-ai/dsh-client-ui-slots'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createContext, useContext, type ReactNode } from 'react'
@@ -249,7 +249,7 @@ function mount(
           useSessionStatus={useSessionStatus}
           useSessionRetainInfo={() => undefined}
           useWorkspaces={props.useWorkspaces}
-          {...allowAllAccess}
+          {...allowAllAccess} {...responsiveHooks()}
           useProjection={(() => undefined)}
           useInput={useInput}
           inputActions={inputActions}
@@ -281,7 +281,7 @@ function mount(
           useSessionStatus={useSessionStatus}
           useSessionRetainInfo={() => undefined}
           useWorkspaces={props.useWorkspaces}
-          {...allowAllAccess}
+          {...allowAllAccess} {...responsiveHooks()}
           useProjection={(() => undefined)}
           useInput={useInput}
           inputActions={inputActions}
@@ -309,7 +309,7 @@ function mount(
           useSessionStatus={useSessionStatus}
           useSessionRetainInfo={() => undefined}
           useWorkspaces={props.useWorkspaces}
-          {...allowAllAccess}
+          {...allowAllAccess} {...responsiveHooks()}
           useProjection={(() => undefined)}
           useInput={useInput}
           inputActions={inputActions}
@@ -373,6 +373,7 @@ function mount(
       useSessionStatus,
       useSessionRetainInfo: () => undefined,
       useWorkspaces: bindSnapshotSelector(workspaces),
+      ...responsiveHooks(),
       ...allowAllAccess,
       useProjection: (() => undefined),
       useComposerBlock: select => select(options.composerBlock),
@@ -405,6 +406,7 @@ function mount(
     useContextMenu: contextMenuHook(),
     useResource,
     useWorkspaces: bindSnapshotSelector(workspaces),
+    ...responsiveHooks(),
     ...allowAllAccess,
     useProjection: (() => undefined),
     useInput,

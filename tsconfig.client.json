@@ -510,6 +510,9 @@
       "path": "./packages/client/ui-renderer"
     },
     {
+      "path": "./packages/client/ui-responsive"
+    },
+    {
       "path": "./packages/client/ui-session"
     },
     {
