@@ -86,7 +86,9 @@
 
 响应式服务提供实时的媒体查询结果和页面生命周期内固定的移动设备判断。右侧栏通过服务区分手机和桌面，桌面引导跟随系统的减少动态效果偏好。引导完成后切换偏好不会再遮住工作区。旧内核使用原有的 UI 包入口加载这项服务。[响应式服务](../../packages/client/ui-responsive/README.zh.md) · [桌面引导回归](../../packages/client/ui-settings-account/tests/desktop-onboarding-entry.client.spec.tsx)
 
-在基线 `c1dfab8e0b` 和响应式改动上，桌面、390 px 和 767 px 的右侧栏交互都走到了控制台检查。三个用例在两版都因动作卡片和推荐插件缺少服务而失败。两版的 `verify-tsconfig-paths` 也都报告相同的四个既有包缺少别名。[右侧栏浏览器用例](../../apps/web/tests/sidebar-right.e2e.ts) · [别名检查](../../scripts/gen-tsconfig-paths.ts)
+在基线 `c1dfab8e0b` 和响应式改动上，桌面、390 px 和 767 px 的右侧栏交互都走到了控制台检查。三个用例在两版都因动作卡片和推荐插件缺少服务而失败。[右侧栏浏览器用例](../../apps/web/tests/sidebar-right.e2e.ts)
+
+插件设置、插件清单、实验性 macOS CUA 和 Python PTC 运行时这四个既有包已按清单名称映射到各自的源码入口。重新生成配置会保留这些映射，可用 `pnpm run verify-tsconfig-paths` 复验。[别名配置](../../tsconfig.base.json) · [别名检查](../../scripts/gen-tsconfig-paths.ts)
 
 以下对照使用上游 `dsh-v0.2.3-alpha.3`（`841f76d3c5`）和本地候选。压缩标记、插件设置登记和定时任务页保留原开发分支末端 `038cee8767` 的实现。草稿历史召回已单独合入 `main@a113838b0c`。
 
