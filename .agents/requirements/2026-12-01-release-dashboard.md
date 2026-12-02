@@ -71,8 +71,8 @@
 | Web 会话事件跟随 | Host 测试通过 22 项。Chromium 活跃会话用例连续三次断开并恢复 WebSocket，每次均收到新快照，随后收到与 Host 序号一致的重命名事件。侧栏显示了新标题，输入框保留了未发送的草稿 | `packages/api/session-controller/tests/transport.host.spec.ts`、`apps/web/tests/connection-recovery.e2e.ts` |
 | 会话 ZIP 导出 | 导出指定会话时只沿委派的子代理关系递归。可单独导出旁问及其子代理；附件按本次归档实际收录的日志引用收集 | `packages/session-query/session-log-export/tests/archive.host.spec.ts`、[归档迁移说明](../../docs/upgrade-guide/v0.2.3-alpha.2/session-export-descendants/guide.zh.md) |
 | 富文本引用 | 已接入原开发分支的跨文档选区处理。来自另一同源文档的段落和表格可按可见文本引用；跨消息选择与隐藏内容仍受原有限制 | `packages/client/ui-chat/tests/text-selection.client.spec.tsx`、`apps/web/tests/quote-foreign-document.e2e.ts` |
-| 插件设置页 | 上游 alpha.3 的 `ConfigLedger` 提供 `sections`，原开发分支末端和本地候选均缺此成员。此前列为缺口的 `CurrentVersionRow` 已有实现和注册入口 | `packages/client/ui-plugin-manager/src/client/config-ledger.ts`、`packages/client/ui-settings-general/src/client/index.ts` |
-| 两项主线既有差异 | 插件列表显示了测试期望隐藏的持久终端插件。DeepSeek 提供方显示 `DeepSeek`，测试期望 `DeepSeek API`。两项都在 alpha.2 主线代码和 alpha.3 候选复现 | `packages/client/ui-plugin-manager/tests/components.client.spec.tsx`、`packages/llm/llm-deepseek/tests/runtime.spec.ts` |
+| 插件设置页 | `ConfigLedger.sections` 记录可用的设置分区。没有专用表单的组件和插件包可在详情页显示其模块注册的分区。分区继续使用自己的编辑操作，关闭时返回插件详情 | [插件设置回归](../../apps/web/tests/plugin-settings-section.e2e.ts) |
+| 主线既有差异 | 插件列表显示了测试期望隐藏的持久终端插件。DeepSeek 提供方显示 `DeepSeek`，测试期望 `DeepSeek API`。两项都在 alpha.2 主线代码和 alpha.3 候选复现。组件套件中 7 项持久终端显示和个性化推荐分组断言，在本轮变更前后的核对中相同失败 | `packages/client/ui-plugin-manager/tests/components.client.spec.tsx`、`packages/llm/llm-deepseek/tests/runtime.spec.ts` |
 | 可选 SQLite 后端 | 已在本地恢复。后端测试通过 486 项、跳过 11 项，另有 21 项 JSONL/SQLite 分叉测试通过。候选 SQLite 提供者沿用 `supportsDeletion = false`，选择它的部署会收到 `session/delete-unsupported`。默认 JSONL 提供者支持永久删除 | `packages/session/session-persistence-sqlite/src/persistence.ts`、`packages/api/session-controller/src/deletion.ts` |
 | 原候选中的网安自动化流程 | 本轮提交保留主线现有实现。针对真实目标自动规避拒答的候选改动未同步，也未验收 | 原候选 `038cee8767` 与主线 `df85ef4cb0` 的本轮提交范围 |
 | 完整回归 | 已有会话恢复、分叉、Windows 安装验收和构建证据。此前的全量测试在中断前出现失败，另有部分测试依赖 Unix。完整候选仍缺全量通过的记录 | `pnpm run test`、`pnpm run build` |
@@ -111,7 +111,7 @@ Host 阅读记录服务已接入 Web 网关。已读与未读标记在 Host 运�
 
 插件设置、插件清单、实验性 macOS CUA 和 Python PTC 运行时这四个既有包已按清单名称映射到各自的源码入口。重新生成配置会保留这些映射，可用 `pnpm run verify-tsconfig-paths` 复验。[别名配置](../../tsconfig.base.json) · [别名检查](../../scripts/gen-tsconfig-paths.ts)
 
-以下对照使用上游 `dsh-v0.2.3-alpha.3`（`841f76d3c5`）和本地候选。插件设置登记和定时任务页保留原开发分支末端 `038cee8767` 的实现。草稿历史召回已单独合入 `main@a113838b0c`。
+以下对照使用上游 `dsh-v0.2.3-alpha.3`（`841f76d3c5`）和本地候选。定时任务页保留原开发分支末端 `038cee8767` 的实现。草稿历史召回已单独合入 `main@a113838b0c`。
 
 | 项目 | 当前用户能做什么，还缺什么 | 代码或复验入口 |
 |---|---|---|
