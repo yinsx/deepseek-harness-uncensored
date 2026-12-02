@@ -64,7 +64,7 @@
 | 项目 | 当前结果 | 依据 |
 |---|---|---|
 | 内核版本 | 已推送主线仍为 alpha.2。alpha.3 的完整源码、锁文件和内核补丁待整体验证，当前不能标记为完全吸收 | `git show origin/main:product.json` |
-| 旁问日志兼容性 | 在普通和 Zstandard 压缩的 V4 文件上，主线与原候选都能列出和打开省略 `origin` 或标记为 `subagent` 的日志。原候选还支持 `side`，主线跳过该列表项，按 ID 查询时报告文件路径。两种实现都拒绝同 ID 重建；读写打开、关闭和拒绝重建后，测试文件的 SHA-256 与初始值一致。与旧安装共用数据前仍需解决 `side` 的读取兼容性 | `packages/session/session-format-v3-to-v4/src/validation.ts`、`packages/session/session-persistence-jsonl/tests/jsonl.spec.ts` |
+| 旁问日志兼容性 | 主线可以列出、打开并追加带有 `origin: side` 的 V4 JSONL 日志，覆盖普通和 Zstandard 压缩文件。追加保留原有字节。带独立 ID 的导入会话可单独打开，父会话的导出和删除不会仅凭该标记将其纳入。旧版只接受 `subagent` 的读取器仍无法打开这类文件 | `.agents/persistence/changes/2026-11-20-side-session-origin.zh.md` |
 | 会话持久化类型目录 | 在干净的 `df85ef4cb0` 上运行 `pnpm --silent run verify-persistence-changes --json`，7 个源文件与同目录的编译声明造成 9 条重复登记。隔离核验中排除 158 对已确认的声明和源码映射后，检查继续运行，发现 11 个事件类型合计 34 处差异。其中 13 处需要兼容性审查。这组差异在改动旁问日志头之前就已存在 | `scripts/gen-persistence-catalog.ts`、`docs/persistence-schema.json` |
 | 定时任务接收外部输入 | 本地候选的服务缺少 `submit`。单独运行指定任务投递用例，调用时报告 `test.service.submit is not a function` | `packages/schedule/schedule/tests/source-delivery.spec.ts` |
 | Web 会话事件跟随 | Host 测试通过 22 项。Chromium 活跃会话用例连续三次断开并恢复 WebSocket，每次均收到新快照，随后收到与 Host 序号一致的重命名事件。侧栏显示了新标题，输入框保留了未发送的草稿 | `packages/api/session-controller/tests/transport.host.spec.ts`、`apps/web/tests/connection-recovery.e2e.ts` |
