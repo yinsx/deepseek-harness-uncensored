@@ -21,6 +21,7 @@ This package tracks read positions and manual unread marks for Sessions in the W
 <a id="use-this-package"></a>
 ## Use this package
 
+Use **Mark as read** or **Mark as unread** from a Session row’s context menu. Connected browser pages share the result. Refreshing the page restores the Host’s current reading state. The visible, focused main view acknowledges a completed turn once its content has arrived. A failed mark leaves the previous state visible.
 The Web bundle mounts `ctx.sessionStatus`. The `sessionStatus/follow` stream opens with a complete baseline for the Sessions the caller can access. Invoke `sessionStatus/mark` with the Session ID and the desired action. The Host checks Session access before looking up a cold Session and again before changing its record. A subscriber starts a new stream after a change in access.
 
 <a id="understand-the-implementation"></a>
@@ -40,7 +41,7 @@ None. The model request stays independent of reading state.
 <a id="known-limitations-and-deferred-work"></a>
 ## Known Limitations and Deferred Work
 
-The browser Session list still uses its own reminders. Connecting it to the Host stream, acknowledging rendered turns, and adding the read actions to the row menu remain open.
+Reading state lives in Host memory. Restarting the Host or reloading the service resets its records. Archived rows omit the reading action.
 
 ### Dev Note
 

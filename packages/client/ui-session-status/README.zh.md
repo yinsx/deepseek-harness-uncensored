@@ -21,6 +21,7 @@ description: "通过 sessionStatus Remote 命名空间共享保存在 Host 内�
 <a id="use-this-package"></a>
 ## 使用本包
 
+从会话行的右键菜单选择**标为已读**或**标为未读**。已连接的浏览器页面会共享结果，刷新后会恢复 Host 当前的阅读状态。可见且有焦点的主视图会在收到轮次内容后确认已读。标记失败时保留原状态。
 Web bundle 挂载 `ctx.sessionStatus`。`sessionStatus/follow` 首先发送调用方可访问的会话的完整阅读状态。调用 `sessionStatus/mark` 时传入会话 ID 和操作。Host 在查询冷会话前检查会话权限，并在修改记录前再次检查。权限变更后，订阅者重新建立订阅。
 
 <a id="understand-the-implementation"></a>
@@ -40,7 +41,7 @@ Host 记录服务启用期间完成的轮次，既有历史初始为已读。`re
 <a id="known-limitations-and-deferred-work"></a>
 ## 已知限制与延期工作
 
-浏览器会话列表仍使用各自的提醒状态。接入 Host 订阅、确认已渲染的轮次以及在会话菜单中添加已读操作仍待完成。
+阅读状态保存在 Host 内存中。重启 Host 或重新加载服务会清空记录。已归档会话的菜单不提供标记操作。
 
 ### 开发备注
 

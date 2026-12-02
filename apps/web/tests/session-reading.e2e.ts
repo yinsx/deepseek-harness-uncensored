@@ -1,8 +1,10 @@
 /** The shipped Web Host shares reading records across followers and reconnects. */
 import { readFile } from 'node:fs/promises'
 import type {} from '@deepseek-ai/dsh-client-ui-session-status'
+import { chromium, type Page } from 'playwright'
 import { expect, it } from 'vitest'
 import { launchWebScaffold, seedSession } from './scaffold.ts'
+import { newEnglishPage } from './support.ts'
 
 it('shares a reading mark sent through the Web gateway and includes it on reattach', async () => {
   const scaffold = await launchWebScaffold()
@@ -39,3 +41,54 @@ it('shares a reading mark sent through the Web gateway and includes it on reatta
     }
   } finally { await scaffold.close() }
 }, 30_000)
+
+/** Open a Session row's context menu without selecting the conversation. */
+async function readingMenu(page: Page, id: string) {
+  const row = page.locator(`[data-row-key="session:${id}"]`)
+  await expect.poll(async () => {
+    if (await row.isVisible()) return true
+    const group = page.locator('[role="treeitem"][aria-expanded]').first()
+    if (await group.count() && await group.getAttribute('aria-expanded') === 'false') await group.click()
+    return row.isVisible()
+  }).toBe(true)
+  await row.click({ button: 'right' })
+  return page.getByRole('menuitem', { name: /^Mark as (?:unread|read)$/u })
+}
+
+it('synchronizes read and unread actions in two browser pages and after reload', async () => {
+  const scaffold = await launchWebScaffold()
+  try {
+    const fixture = new URL('../../../snapshots/web/fresh-round-trip/session.v3.jsonl', import.meta.url)
+    const id = await seedSession(scaffold, await readFile(fixture, 'utf8'), 'session-reading-ui')
+    const browser = await chromium.launch()
+    try {
+      const [left, right] = await Promise.all([newEnglishPage(browser), newEnglishPage(browser)])
+      await Promise.all([left.goto(scaffold.authenticatedUrl), right.goto(scaffold.authenticatedUrl)])
+      const first = await readingMenu(left, id)
+      await expect.poll(() => first.isEnabled()).toBe(true)
+      expect(await first.innerText()).toContain('Mark as unread')
+      const second = await readingMenu(right, id)
+      await expect.poll(() => second.isEnabled()).toBe(true)
+      await first.click()
+      await expect.poll(() => second.innerText()).toContain('Mark as read')
+
+      await right.reload()
+      const reopened = await readingMenu(right, id)
+      await expect.poll(() => reopened.isEnabled()).toBe(true)
+      expect(await reopened.innerText()).toContain('Mark as read')
+      await reopened.click()
+      const confirmed = await readingMenu(left, id)
+      await expect.poll(() => confirmed.innerText()).toContain('Mark as unread')
+
+      await confirmed.click()
+      const beforeOpen = await readingMenu(right, id)
+      await expect.poll(() => beforeOpen.innerText()).toContain('Mark as read')
+      await right.keyboard.press('Escape')
+      await right.bringToFront()
+      await right.locator(`[data-row-key="session:${id}"]`).click()
+      await right.locator('[data-chat-flow]').first().waitFor()
+      const afterOpen = await readingMenu(left, id)
+      await expect.poll(() => afterOpen.innerText()).toContain('Mark as unread')
+    } finally { await browser.close() }
+  } finally { await scaffold.close() }
+}, 60_000)

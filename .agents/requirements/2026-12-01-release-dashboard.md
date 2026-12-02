@@ -92,7 +92,7 @@ DSHU 的 PowerShell 命令现在默认遇错即停。验收用自定义只读变
 
 ### 客户端差异
 
-Host 阅读记录服务已接入 Web 网关。已读与未读标记在 Host 运行期间可共享，重新订阅会收到完整状态。浏览器列表和菜单仍待接入这套记录。[Host 阅读记录](../../packages/client/ui-session-status/README.zh.md) · [网关验收](../../apps/web/tests/session-reading.e2e.ts)
+Host 阅读记录服务已接入 Web 网关。已读与未读标记在 Host 运行期间可共享，重新订阅会收到完整状态。浏览器会话列表、右键菜单及可见主视图的已读确认已接入。双页面验收覆盖标为已读、标为未读和刷新。[Host 阅读记录](../../packages/client/ui-session-status/README.zh.md) · [网关验收](../../apps/web/tests/session-reading.e2e.ts)
 
 会话面板已接入聊天视图和标题栏。宽屏时它在正文旁显示当前会话的工作目录，窄屏时可手动打开浮层。文件侧栏保留独立入口。面板分栏由各插件注册，目录核对中缺少的其他插件仍需分别验收。[会话面板](../../packages/client/ui-session-panel/README.zh.md) · [浏览器验收](../../apps/web/tests/session-panel-layout.e2e.ts)
 

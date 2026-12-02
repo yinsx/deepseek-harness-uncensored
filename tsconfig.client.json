@@ -516,6 +516,9 @@
       "path": "./packages/client/ui-session"
     },
     {
+      "path": "./packages/client/ui-session-status/tsconfig.client.json"
+    },
+    {
       "path": "./packages/client/ui-session-panel"
     },
     {
