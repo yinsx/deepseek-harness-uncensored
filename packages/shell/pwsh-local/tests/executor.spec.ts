@@ -516,6 +516,25 @@ describe.skipIf(!hasPwsh)('PwshLocalExecutor.run', () => {
     expect(result.stderr.text).toMatch(/^Recursive removal targets a protected directory/)
   }, 15_000)
 
+  const protectedPatterns = [
+    'Remove-Item -Path "$HOME/*" -Recurse',
+    'Remove-Item "$env:DSH_HOME/../../[p]rotected-*" -Recurse',
+    'Remove-Item -Path "$env:DSH_HOME/../../protected-*/runtime/*" -Recurse',
+  ]
+  const protectedPatternCases = [...assignmentEngines]
+    .flatMap(pwshPath => protectedPatterns.map(remove => [pwshPath, remove] as const))
+
+  it.each(protectedPatternCases)('rejects a pattern that reaches a protected directory (%s, %s)', async (pwshPath, remove) => {
+    const { bash } = await setup({ pwshPath })
+    const dataRoot = join(tmpdir(), 'dsh-pattern-fixture', 'protected-data', 'runtime')
+    // The command remains inert even if preflight regresses.
+    const command = `Write-Output 'first'; if ($false) { ${remove} }`
+    const result = await run(bash, bash.resolve({ command, env: { DSH_HOME: dataRoot } }))
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout.text).toBe('')
+    expect(result.stderr.text).toMatch(/^Recursive removal pattern reaches a protected directory/)
+  }, 15_000)
+
   it('allows explicit previews and narrower targets through the recursive removal check', async () => {
     const { bash } = await setup()
     const previewRoot = mkdtempSync(join(tmpdir(), 'dsh-pwsh-remove-preview-'))
@@ -525,6 +544,10 @@ describe.skipIf(!hasPwsh)('PwshLocalExecutor.run', () => {
       'if ($false) {',
       '  Remove-Item -LiteralPath $HOME -Recurse:$false',
       '  Remove-Item -LiteralPath "$HOME/dsh-cleanup-fixture" -Recurse',
+      '  Remove-Item -LiteralPath "$HOME/*" -Recurse',
+      '  Remove-Item -Path "$HOME/*" -Recurse -WhatIf',
+      '  Remove-Item -Path "$HOME/dsh-cleanup-fixture/*" -Recurse',
+      '  Remove-Item -Path "$HOME/*.tmp" -Recurse',
       '}',
       "Write-Output 'marker'",
     ].join('\n')

@@ -246,9 +246,9 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
 
     const protectedRoot = text(await execute(
       'protected-root',
-      "$env:KEEP = 'changed'; if ($false) { Remove-Item -LiteralPath $HOME -Recurse }",
+      "$env:KEEP = 'changed'; if ($false) { Remove-Item -Path \"$HOME/*\" -Recurse }",
     ))
-    expect(protectedRoot).toContain('Recursive removal targets a protected directory ($HOME)')
+    expect(protectedRoot).toContain('Recursive removal pattern reaches a protected directory')
     expect(protectedRoot).toContain('[exit code: 1]')
     expect(text(await execute('after-protected-root', 'Write-Output $env:KEEP'))).toBe('loader')
 

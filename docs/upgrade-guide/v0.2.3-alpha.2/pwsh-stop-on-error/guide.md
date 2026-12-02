@@ -13,7 +13,7 @@ The local and sandboxed PowerShell executors and the persistent `pwsh` tool star
 
 In FullLanguage mode, a script that assigns directly to a built-in read-only variable such as `$HOME` is rejected before its first statement. The error names the assignment target and the call returns exit code 1. In ConstrainedLanguage mode, assignment errors are handled during execution.
 
-In FullLanguage mode, the tool also rejects direct recursive `Remove-Item` calls that statically name a protected directory or its ancestor. This includes filesystem roots, the user profile, system directories, and the configured DSH home. The rejection happens before the first statement.
+In FullLanguage mode, the tool also rejects direct recursive `Remove-Item` calls that statically name a protected directory or its ancestor. This includes filesystem roots, the user profile, system directories, and the configured DSH home. A `-Path` pattern that may remove one of those directories or use a plain final `*` to select its immediate contents is also rejected before the first statement.
 
 ## Migration
 
