@@ -111,7 +111,7 @@ Host 阅读记录服务已接入 Web 网关。已读与未读标记在 Host 运�
 
 插件设置、插件清单、实验性 macOS CUA 和 Python PTC 运行时这四个既有包已按清单名称映射到各自的源码入口。重新生成配置会保留这些映射，可用 `pnpm run verify-tsconfig-paths` 复验。[别名配置](../../tsconfig.base.json) · [别名检查](../../scripts/gen-tsconfig-paths.ts)
 
-以下对照使用上游 `dsh-v0.2.3-alpha.3`（`841f76d3c5`）和本地候选。定时任务页保留原开发分支末端 `038cee8767` 的实现。草稿历史召回已单独合入 `main@a113838b0c`。
+以下对照使用上游 `dsh-v0.2.3-alpha.3`（`841f76d3c5`）和本地候选。定时任务页保留原面板和手动创建流程，并接入上游推荐。草稿历史召回已单独合入 `main@a113838b0c`。
 
 | 项目 | 当前用户能做什么，还缺什么 | 代码或复验入口 |
 |---|---|---|
@@ -120,7 +120,7 @@ Host 阅读记录服务已接入 Web 网关。已读与未读标记在 Host 运�
 | 输入栏扩展类型 | 本地 `ComposerBarProps` 固定列举子槽位。上游允许扩展组件用泛型缩小可访问的子槽位集合 | `packages/client/ui-conversation/src/client/contract/slots.ts` |
 | 重试行与额度提示 | 重试行可展开查看延迟和错误信息，对应用例通过。额度提示的实时发布、保持、关闭和卸载等 7 项测试全部通过。与上游各状态的视觉一致性仍待核对 | `packages/client/ui-chat/tests/chat-branch-tails.client.spec.tsx`、`tests/quota-notice.client.spec.tsx` |
 | 连接器账号 | Host 注册服务和客户端页面均已存在，6 项 Host 用例及 16 项组件用例通过。本轮使用测试账号服务，真实连接器登录链路仍待验收 | `packages/client/ui-connector-account/tests/registry.host.spec.ts`、`tests/components.client.spec.tsx` |
-| 定时任务推荐 | 候选的空列表提供手动创建入口。上游的推荐卡片、插图及对应词典尚未移入；上游 8 种语言各有 33 个 `recommend.*` 键 | `packages/client/ui-schedule/src/client/TaskManagerPage.tsx`、上游同目录的 `ScheduleRecommendations.tsx` 和 `recommendation-locales.ts` |
+| 定时任务推荐 | 已接入八项推荐、原有插图和八种界面语言。空的启用及全部视图显示推荐。选中会把本地化请求追加到会话草稿，用户可继续编辑。分支和工作树模板只汇总状态 | [推荐回归](../../apps/web/tests/schedule-recommendations.e2e.ts) |
 
 ## 五、已知限制（要写进发布说明）
 
