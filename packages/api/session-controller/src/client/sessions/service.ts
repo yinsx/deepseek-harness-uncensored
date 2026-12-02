@@ -174,6 +174,7 @@ interface ScopeRecord {
   binding: SessionBinding
   session: Session
   retention: SessionRetainInfo
+  connectedReferences: number
   live: boolean
 }
 
@@ -301,12 +302,13 @@ export class ClientSessions implements ISessions {
 
   retain(target: SessionTarget, options: SessionRetainOptions): SessionReference {
     const { source, signal } = options
+    const connected = options.connection !== false
     signal?.throwIfAborted()
     if (this.closed) throw new Error('Session Controller is disposed')
     const id = this.manager.resolveTarget(target)
-    const reference = this.retainScope(id, source)
+    const reference = this.retainScope(id, source, connected)
     try {
-      reference.attachOpening(this.manager.get(id).open(), signal)
+      reference.attachOpening(connected ? this.manager.get(id).open() : Promise.resolve(), signal)
       return reference
     } catch (error) {
       reference.release()
@@ -548,7 +550,7 @@ export class ClientSessions implements ISessions {
    */
   retainAgentScope(id: SessionId): SessionReference {
     if (this.closed) throw new Error('Session Controller is disposed')
-    return this.retainScope(id, 'gateway')
+    return this.retainScope(id, 'gateway', false)
   }
 
   /**
@@ -590,8 +592,9 @@ export class ClientSessions implements ISessions {
     return this.scopes.get(id)?.binding
   }
 
-  private retainScope(id: SessionId, source: SessionReferenceSource): ClientSessionReference {
+  private retainScope(id: SessionId, source: SessionReferenceSource, connected: boolean): ClientSessionReference {
     const record = this.scopes.get(id) ?? this.materializeScope(id)
+    if (connected) record.connectedReferences++
     const previous = record.retention
     record.retention = Object.freeze({
       referenceCount: previous.referenceCount + 1,
@@ -605,8 +608,13 @@ export class ClientSessions implements ISessions {
       record.retention = count === 0
         ? EMPTY_RETAIN_INFO
         : Object.freeze({ referenceCount: count, retainedBy: freezeRetainedBy(retainedBy) })
-      if (count === 0) this.retireScope(id, record)
-      else this.publishRetention(id)
+      if (connected) record.connectedReferences--
+      if (count === 0) {
+        this.retireScope(id, record)
+        return
+      }
+      if (connected && record.connectedReferences === 0) this.trackScopeDrop(record.session.disconnect())
+      this.publishRetention(id)
     })
     if (this.list.getSnapshot().byId[id] === undefined && this.manager.subagentAddress(id) !== undefined) {
       this.projectList()
@@ -658,6 +666,7 @@ export class ClientSessions implements ISessions {
       binding,
       session,
       retention: EMPTY_RETAIN_INFO,
+      connectedReferences: 0,
       live: true,
     }
     this.scopes.set(id, record)
@@ -747,11 +756,17 @@ export class ClientSessions implements ISessions {
     disposeFiber = true,
     sessionDisposal = this.manager.drop(id, record.session),
   ): void {
-    const drop = this.dropScope(record, disposeFiber, sessionDisposal)
+    this.trackScopeDrop(this.dropScope(record, disposeFiber, sessionDisposal))
+  }
+
+  private trackScopeDrop(drop: Promise<void>): void {
     this.scopeDrops.add(drop)
     void drop.then(
       () => { this.scopeDrops.delete(drop) },
-      () => { this.scopeDrops.delete(drop) },
+      (error) => {
+        this.scopeDrops.delete(drop)
+        console.error('[session-controller] Session teardown failed', error)
+      },
     )
   }
 
