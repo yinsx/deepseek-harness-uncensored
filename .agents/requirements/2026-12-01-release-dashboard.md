@@ -84,7 +84,11 @@
 
 12 月 2 日事故中，PowerShell 对只读变量的赋值失败后继续执行，后续递归删除指向用户目录。3,411,489 是删除前枚举到的条目数，实际删除数量无法据此确定。
 
-在 `main@df85ef4cb0` 中，[开发规则](../../AGENTS.md#destructive-operations)要求先核对目标绝对路径、所属临时根和条目数；[基础配置](../../packages/bundle/base/cordis.patch.yml)也加载了破坏性操作提示。事故会话日志已经丢失，无法确认当时的审批决定、实际加载的提示或 Windows 沙箱权限。仍缺少执行层在这类赋值失败后阻止后续删除的验收证据。
+DSHU 的 PowerShell 命令现在默认遇错即停。验收用自定义只读变量和一条输出标记代替事故中的路径和删除语句，检查赋值报错后标记未执行且工具返回失败。持久会话另验证前一项原生程序成功时也会正确报告失败，并可继续接收下一次调用。[迁移说明](../../docs/upgrade-guide/v0.2.3-alpha.2/pwsh-stop-on-error/guide.zh.md)
+
+这项防护针对未处理的 PowerShell 错误。命令直接指向危险目录时，仍需独立验证目标路径保护。事故会话日志已丢失，当时的审批决定和实际沙箱权限仍无法确认。[开发规则](../../AGENTS.md#destructive-operations)
+
+新用例 `pwsh-stop-on-error` 使用真实执行器和脚本化模型，可无密钥回放。旧用例 `pwsh-tool-turn` 的会话上下文与既有记录有差异，`persistent-pwsh-tool-turn` 在 30 秒内未退出，二者在改动前的 `f3c366906d` 上也复现。全仓快照检查还会在缺少清单的旧场景 `ptc-python-read-only` 处停止。[遇错停止回放](../../snapshots/session/pwsh-stop-on-error/snapshot.yml)
 
 ### 客户端差异
 
