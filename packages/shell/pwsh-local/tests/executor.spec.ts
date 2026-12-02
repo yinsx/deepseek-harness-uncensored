@@ -238,9 +238,29 @@ describe('spawn construction (pure, every platform)', () => {
     expect(subprocess.specs).toHaveLength(1)
     const { argv } = subprocess.specs[0]!
     expect(argv.slice(0, 5)).toEqual([expect.any(String), '-NoLogo', '-NoProfile', '-NonInteractive', '-Command'])
-    expect(argv[5]).toBe(`${ENCODING_PREAMBLE}$ErrorActionPreference = 'Stop'; Write-Output 你好`)
+    expect(argv).toHaveLength(6)
+    expect(argv[5]?.startsWith(`${ENCODING_PREAMBLE}$ErrorActionPreference = 'Stop'; if (`)).toBe(true)
+    expect(argv[5]?.endsWith('; Write-Output 你好')).toBe(true)
     expect(ENCODING_PREAMBLE).toContain('[Console]::OutputEncoding')
     expect(ENCODING_PREAMBLE).toContain('$OutputEncoding')
+  })
+
+  it.skipIf(!hasPwsh)('preserves runtime errors when the shell restricts AST access', async () => {
+    const ctx = createContext()
+    const subprocess = new CapturingSubprocessRuntime(ctx)
+    await ctx.plugin(PwshLocalExecutor)
+    await run(ctx.shell, ctx.shell.resolve({
+      command: "Write-Output 'before assignment'; $hOmE = 'fixture'; Write-Output 'after assignment'",
+    }))
+    const command = subprocess.specs[0]?.argv[5]
+    expect(command).toBeTypeOf('string')
+    const result = spawnSync(resolvePwshPath(), [
+      '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+      `$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; ${command}`,
+    ], { encoding: 'utf8' })
+    expect(result.status).toBe(1)
+    expect(lf(result.stdout)).toBe('before assignment\n')
+    expect(result.stderr).toMatch(/hOmE/iu)
   })
 
   it('reports both unread stderr and an asynchronous provider rejection exactly once', async () => {
@@ -450,6 +470,31 @@ describe.skipIf(!hasPwsh)('PwshLocalExecutor.run', () => {
     expect(result.exitCode).toBe(1)
     expect(result.stderr.text).toContain('DshReadOnlyMarker')
     expect(result.stdout.text).not.toContain('later statement ran')
+  })
+
+  it.each([...assignmentEngines])('rejects protected assignments before the first statement (%s)', async (pwshPath) => {
+    const { bash } = await setup({ pwshPath })
+    for (const target of ['$hOmE', '[string]${global:HOME}', '$scratch,$variable:PID']) {
+      const command = `Write-Output 'first'; if ($false) { ${target} = 'unused' }; Write-Output 'last'`
+      const result = await run(bash, bash.resolve({ command }))
+      expect(result.exitCode).toBe(1)
+      expect(result.stdout.text).toBe('')
+      expect(result.stderr.text).toMatch(/^Cannot assign to read-only PowerShell variable /)
+    }
+  })
+
+  it.each([...assignmentEngines])('allows protected names inside strings and index expressions (%s)', async (pwshPath) => {
+    const { bash } = await setup({ pwshPath })
+    const command = [
+      "Write-Output 'literal $HOME = text'",
+      '$dshValues = @{}',
+      "$dshValues[$HOME] = 'index'",
+      '$null = 1',
+      'Write-Output $dshValues[$HOME]',
+    ].join('\n')
+    const result = await run(bash, bash.resolve({ command }))
+    expect(result.exitCode).toBe(0)
+    expect(lf(result.stdout.text)).toBe('literal $HOME = text\nindex\n')
   })
 
   it('continues after a script handles an expected error', async () => {

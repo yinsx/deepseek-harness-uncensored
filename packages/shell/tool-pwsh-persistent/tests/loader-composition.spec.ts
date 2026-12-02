@@ -235,6 +235,15 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
     expect(observed).toContain(`cwd=${join(root, 'nested')} keep=loader`)
     expect(observed).not.toContain('DSH_PERSISTENT_PWSH')
 
+    const refused = text(await execute(
+      'protected-assignment',
+      "$env:KEEP = 'changed'; Write-Output ('first statement' + ' ran'); ${global:HoMe} = 'unused'",
+    ))
+    expect(refused).toContain('Cannot assign to read-only PowerShell variable ${global:HoMe}')
+    expect(refused).toContain('[exit code: 1]')
+    expect(refused).not.toContain('first statement ran')
+    expect(text(await execute('after-preflight', 'Write-Output $env:KEEP'))).toBe('loader')
+
     const node = `'${process.execPath.replaceAll("'", "''")}'`
     const stopped = text(await execute('failed-assignment', [
       `& ${node} -e 'process.exit(0)'`,
@@ -280,7 +289,7 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
     const expected: TerminalWaitReason[] = [
       'stdin_read', 'stdin_read', 'stdin_read', 'stdin_read',
       'stdin_read', 'stdin_read', 'stdin_read', 'stdin_read',
-      'session_exit', 'stdin_read',
+      'stdin_read', 'stdin_read', 'session_exit', 'stdin_read',
     ]
     const degraded = settleReasons.length !== expected.length
       || settleReasons.some((reason, index) => reason !== expected[index])
