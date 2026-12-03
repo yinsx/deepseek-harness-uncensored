@@ -117,7 +117,7 @@ Host 阅读记录服务已接入 Web 网关。已读与未读标记在 Host 运�
 |---|---|---|
 | 压缩摘要 | 点击时可读取当前历史页之外、由检查点引用的摘要，并在原位置展开。浏览器验收确认请求到达 Host，较早消息保持在当前窗口之外。缺少摘要正文和序号的旧记录仍无法展开 | [浏览器回归](../../apps/web/tests/seeded-history.e2e.ts) |
 | 草稿及引用 | 空输入框支持用上下方向键浏览当前会话已加载的用户提示词，逐步撤销；已输入文本和待发送附件会保留。引用文本会检查会话状态与输入框阻止条件。待发送附件通过独立的 `draft` 引用在同页切换会话时保留。最后一个带连接的引用释放后，历史事件流关闭。刷新页面会提示重新添加附件 | `packages/client/ui-conversation/src/client/input/facade.ts`、`packages/client/ui-conversation/tests/composer-history.client.spec.ts`、`apps/web/tests/composer-history.e2e.ts`、[附件保留回归](../../apps/web/tests/composer-draft-retention.e2e.ts) |
-| 输入栏扩展类型 | 本地 `ComposerBarProps` 固定列举子槽位。上游允许扩展组件用泛型缩小可访问的子槽位集合 | `packages/client/ui-conversation/src/client/contract/slots.ts` |
+| 输入栏扩展类型 | `ComposerBarProps<keyof typeof children>` 按扩展声明约束可渲染的槽位，默认保留 DSHU 的九个旧槽位。内置输入栏的类型和运行时注册共用同一张声明表 | [编译与注册回归](../../packages/client/ui-conversation/tests/composer-bar-props.client.spec.ts) |
 | 重试行与额度提示 | 重试行可展开查看延迟和错误信息，对应用例通过。额度提示的实时发布、保持、关闭和卸载等 7 项测试全部通过。与上游各状态的视觉一致性仍待核对 | `packages/client/ui-chat/tests/chat-branch-tails.client.spec.tsx`、`tests/quota-notice.client.spec.tsx` |
 | 连接器账号 | Host 注册服务和客户端页面均已存在，6 项 Host 用例及 16 项组件用例通过。本轮使用测试账号服务，真实连接器登录链路仍待验收 | `packages/client/ui-connector-account/tests/registry.host.spec.ts`、`tests/components.client.spec.tsx` |
 | 定时任务推荐 | 已接入八项推荐、原有插图和八种界面语言。空的启用及全部视图显示推荐。选中会把本地化请求追加到会话草稿，用户可继续编辑。分支和工作树模板只汇总状态 | [推荐回归](../../apps/web/tests/schedule-recommendations.e2e.ts) |
