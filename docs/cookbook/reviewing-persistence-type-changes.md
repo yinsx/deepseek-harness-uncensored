@@ -33,6 +33,8 @@ Use `--silent` when consuming JSON: pnpm otherwise appends lifecycle failure tex
 
 Read the reported root, path, change kind, and compatibility-review requirement. A referenced type can affect several event digests; inspect every affected root. Until the history covers the new schemas, verification fails. A stale generated inventory also fails verification; the recording command refreshes it. If `changes` is empty after reordering fields or union alternatives, run `pnpm run gen-persistence-catalog` and repeat the check. An unchanged digest needs no new acknowledgement even when copied declarations or source locations produce a catalog diff.
 
+The catalogs use authored TypeScript declarations. When an adjacent compiler declaration has a source map that identifies its same-name implementation, the catalog reads the implementation. Handwritten declaration files are also checked.
+
 To review a PR independently of its acknowledgement history, save the base and head inventories as local JSON files and run:
 
 ```sh
