@@ -1,0 +1,39 @@
+name: Sync upstream
+
+on:
+  schedule:           # 每小时同步一次（整点触发）
+    - cron: '0 * * * *'
+  workflow_dispatch:  # 手动触发同步
+
+permissions:
+  contents: write     # 允许写入推送
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # 获取完整历史记录
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync upstream
+        run: |
+          # 添加上游仓库
+          git remote add upstream https://github.com/${{ github.repository_owner }}/${{ github.event.repository.name }}.git
+          
+          # 获取上游最新内容
+          git fetch upstream
+          
+          # 获取你的分支名（兼容 PR 和直接 push）
+          BRANCH_NAME=${{ github.head_ref || github.ref_name }}
+          
+          # 切换到你的分支
+          git checkout $BRANCH_NAME
+          
+          # 合并上游最新提交（使用 --no-ff 避免创建 merge commit）
+          git merge --no-ff upstream/${{ github.event.repository.default_branch }} || true
+          
+          # 推送到你的 Fork
+          git push origin $BRANCH_NAME
